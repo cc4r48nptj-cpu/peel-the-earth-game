@@ -51,7 +51,7 @@ h1{font-size:clamp(46px,9vw,92px)}
 <div id="msg" role="status"></div>
 <div id="stick" aria-hidden="true"><i></i></div><button id="grab">Peel</button>
 <section id="menu"><h1>Peel the Earth</h1><p id="how">Loading the meadow</p><div><button id="go" disabled>Loading</button><button id="pic">Picture: auto</button></div></section>
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="three.min.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,R=Math.random;
@@ -461,7 +461,22 @@ function frame(t){requestAnimationFrame(frame);
 update(1/60);
 requestAnimationFrame(frame);
 }
-(async()=>{try{if(!window.THREE)throw Error('three');const f=['sky.jpg','grass.jpg'];let got=0;const im=await Promise.all(f.map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);const rd=r.body.getReader(),b=[];for(;;){const{done,value}=await rd.read();if(done)break;b.push(value);got+=value.length;$('how').textContent=`Loading the meadow, ${(got/1e6).toFixed(1)} MB of 2.1 MB`}return createImageBitmap(new Blob(b,{type:'image/jpeg'}))}));game(...im)}catch(e){console.error(e);$('go').textContent='Could not start';$('how').textContent='The meadow could not be loaded. Reload the page, or try a browser with WebGL 2 turned on.'}})();
+// ---------- loading ----------
+const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(Error(u))};document.head.append(e)});
+const why=(text,e)=>Object.assign(Error(e?e.message:text),{text});
+const sizes={};
+async function picture(u,tries=3){let blob;
+ for(;;)try{const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);if(r.body&&r.body.getReader){const rd=r.body.getReader(),b=[];sizes[u]=0;for(;;){const{done,value}=await rd.read();if(done)break;b.push(value);sizes[u]+=value.length;$('how').textContent=`Loading the meadow, ${(Object.values(sizes).reduce((a,b)=>a+b,0)/1e6).toFixed(1)} MB of 2.1 MB`}blob=new Blob(b,{type:'image/jpeg'})}else blob=await r.blob();break}
+ catch(e){if(--tries<1)throw why('The pictures did not finish downloading. Check your connection and try again.',e);await new Promise(r=>setTimeout(r,900))}
+ if(window.createImageBitmap)try{return await createImageBitmap(blob)}catch(e){}
+ // older iPhones and iPads
+ return new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=()=>no(why('This browser could not open the pictures. Try again.'));m.src=URL.createObjectURL(blob)})}
+(async()=>{try{
+ for(const u of['three.min.js?again','https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js','https://unpkg.com/three@0.149.0/build/three.min.js'])if(!window.THREE)try{await script(u)}catch(e){}
+ if(!window.THREE)throw why('The 3D engine did not download. Check your connection, turn off any content blocker, and try again.');
+ {const g=document.createElement('canvas').getContext('webgl2');if(!g)throw why('This browser cannot show 3D here. The game needs iOS 15 or newer, with Lockdown Mode off. Opening it in Safari or Chrome itself may help.');g.getExtension('WEBGL_lose_context')?.loseContext()}
+ const im=await Promise.all(['sky.jpg','grass.jpg'].map(u=>picture(u)));$('how').textContent='Growing the grass';await new Promise(r=>setTimeout(r,30));game(...im)}
+catch(e){console.error(e);const b=$('go');b.textContent='Try again';b.disabled=false;b.onclick=()=>location.reload();$('pic').hidden=true;$('how').textContent=e.text||'The game stopped while starting. Try again, and if it keeps happening send this line: '+String(e.message||e).slice(0,160)}})();
 }
 </script>
 </body>
